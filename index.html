@@ -98,104 +98,21 @@
 
     .counter b { color: var(--text); font-weight: 600; }
 
-    /* ---------- вкладки ---------- */
+    /* ---------- домашнее задание ---------- */
 
-    .tabs {
-      display: flex;
-      gap: 4px;
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      padding: 4px;
-      margin-bottom: 14px;
-      flex-shrink: 0;
-    }
-
-    .tab {
-      flex: 1;
-      appearance: none;
-      border: 0;
-      background: transparent;
-      color: var(--muted);
-      font-family: inherit;
-      font-size: 13px;
-      font-weight: 600;
-      padding: 8px 6px;
-      border-radius: 9px;
-      cursor: pointer;
-      transition: background 0.15s, color 0.15s;
-    }
-
-    .tab.active {
-      background: #191922;
-      color: var(--text);
-    }
-
-    .tab .cnt {
-      display: inline-block;
-      min-width: 17px;
-      margin-left: 5px;
-      padding: 1px 5px;
-      border-radius: 999px;
-      background: var(--accent);
-      color: #fff;
-      font-size: 10px;
-      font-weight: 700;
-      vertical-align: 1px;
-    }
-
-    .tab .cnt:empty { display: none; }
-
-    .view {
-      flex: 1;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
+    .lesson .hw {
+      font-size: 12px;
+      line-height: 1.32;
+      color: #8E8E9C;
+      margin-top: 3px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
       overflow: hidden;
     }
 
-    .view[hidden] { display: none; }
-
-    /* ---------- домашнее задание ---------- */
-
-    .hw-list {
-      flex: 1;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      -webkit-overflow-scrolling: touch;
-      padding-right: 2px;
-    }
-
-    .hw-item {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 10px 14px;
-    }
-
-    .hw-subj {
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin-bottom: 4px;
-    }
-
-    .hw-text {
-      font-size: 15px;
-      line-height: 1.35;
-      color: var(--text);
-    }
-
-    .hw-item.empty .hw-text {
-      color: var(--muted);
-      font-style: italic;
-      font-weight: 400;
+    .lesson .body {
+      min-width: 0;
     }
 
     /* ---------- список ---------- */
@@ -330,22 +247,9 @@
       </div>
     </div>
 
-    <div class="tabs" id="tabs">
-      <button class="tab active" data-view="lessons">Уроки</button>
-      <button class="tab" data-view="hw">Дз<span class="cnt" id="hwCount"></span></button>
-    </div>
-
-    <div class="view" id="viewLessons">
-      <div class="counter" id="counter"></div>
-      <div class="list" id="list"></div>
-      <div class="foot" id="foot"></div>
-    </div>
-
-    <div class="view" id="viewHw" hidden>
-      <div class="counter" id="hwCounter"></div>
-      <div class="hw-list" id="hwList"></div>
-      <div class="foot" id="hwFoot"></div>
-    </div>
+    <div class="counter" id="counter"></div>
+    <div class="list" id="list"></div>
+    <div class="foot" id="foot"></div>
   </div>
 
   <script src="schedule.js"></script>
@@ -391,8 +295,7 @@
 
     // ---------- домашнее задание ----------
 
-    var HW = null;              // { updated, days: [ {date, weekday, lessons:[{n,subject,hw}]} ] }
-    var VIEW = "lessons";
+    var HW = null;      // { updated, days: [ {date, lessons:[{n, subject, hw}]} ] }
 
     function esc(s) {
       return String(s == null ? "" : s)
@@ -411,49 +314,16 @@
       return null;
     }
 
-    function renderHW() {
-      var box = document.getElementById("hwList");
-      var counter = document.getElementById("hwCounter");
-      var foot = document.getElementById("hwFoot");
-      var badge = document.getElementById("hwCount");
-
-      var now = new Date();
-      var day = hwDayFor(isoDate(now));
-
-      if (!day || !day.lessons || !day.lessons.length) {
-        badge.textContent = "";
-        counter.textContent = "";
-        foot.innerHTML = "";
-        box.innerHTML = '<div class="empty-day"><span class="big">📭</span>' +
-          (HW ? "На сегодня дз нет" : "Нет данных о дз") + "<br>" +
-          '<span style="font-size:13px">' +
-          (HW ? "Хорошего вечера" : "Нужен свежий файл дневника") + "</span></div>";
-        return;
-      }
-
-      var tasks = 0;
+    // "номер урока -> текст дз" на сегодня
+    function hwToday() {
+      var day = hwDayFor(isoDate(new Date()));
+      var map = {};
+      if (!day || !day.lessons) return map;
       for (var i = 0; i < day.lessons.length; i++) {
-        if (day.lessons[i].hw) tasks++;
+        var l = day.lessons[i];
+        if (l.n && l.hw) map[String(l.n)] = l.hw;
       }
-      badge.textContent = tasks ? tasks : "";
-
-      counter.innerHTML = "Задано: <b>" + tasks + "</b> из <b>" + day.lessons.length + "</b>";
-
-      var html = "";
-      for (var j = 0; j < day.lessons.length; j++) {
-        var l = day.lessons[j];
-        var has = !!l.hw;
-        html += '<div class="hw-item' + (has ? "" : " empty") + '">' +
-          '<div class="hw-subj">' + esc(l.subject) + "</div>" +
-          '<div class="hw-text">' + (has ? esc(l.hw) : "нет задания") + "</div>" +
-          "</div>";
-      }
-      box.innerHTML = html;
-
-      foot.innerHTML = HW.updated
-        ? "Данные дневника на " + HW.updated.slice(8, 10) + "." + HW.updated.slice(5, 7) +
-          " · " + HW.updated.slice(11, 16)
-        : "";
+      return map;
     }
 
     // ---------- отрисовка ----------
@@ -493,6 +363,7 @@
       var dow = now.getDay();          // 0 = воскресенье
       var cur = nowMin();
       var lessons = SCHEDULE[dow] || [];
+      var hw = hwToday();
 
       // выходной
       if (!lessons.length) {
@@ -549,9 +420,11 @@
 
         html += '<div class="' + cls + '">' +
           '<div class="time"><b>' + BELLS[i][0] + "</b>" + BELLS[i][1] + "</div>" +
-          '<div class="name">' + name +
+          '<div class="body"><div class="name">' + esc(name) +
           (cls.indexOf("now") > -1 ? '<span class="badge">сейчас</span>' : "") + "</div>" +
-          '<div class="room">' + (room ? room : "—") + "</div>" +
+          (hw[String(i + 1)] ? '<div class="hw">' + esc(hw[String(i + 1)]) + "</div>" : "") +
+          "</div>" +
+          '<div class="room">' + (room ? esc(room) : "—") + "</div>" +
           "</div>";
       }
 
@@ -567,42 +440,18 @@
       }
     }
 
-    // ---------- вкладки ----------
-
-    (function () {
-      var tabs = document.getElementById("tabs");
-      var vLessons = document.getElementById("viewLessons");
-      var vHw = document.getElementById("viewHw");
-
-      Array.prototype.forEach.call(tabs.querySelectorAll(".tab"), function (b) {
-        b.addEventListener("click", function () {
-          VIEW = b.getAttribute("data-view");
-          Array.prototype.forEach.call(tabs.querySelectorAll(".tab"), function (x) {
-            x.classList.toggle("active", x === b);
-          });
-          vLessons.hidden = VIEW !== "lessons";
-          vHw.hidden = VIEW !== "hw";
-        });
-      });
-    })();
-
     // ---------- загрузка дз ----------
 
     fetch("homework.json", { cache: "no-store" })
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) { HW = j; renderHW(); })
-      .catch(function () { HW = null; renderHW(); });
+      .then(function (j) { HW = j; renderLessons(); })
+      .catch(function () { HW = null; renderLessons(); });
 
     // ---------- старт ----------
 
-    function renderAll() {
-      renderLessons();
-      renderHW();
-    }
-
-    renderAll();
+    renderLessons();
     // обновляем каждые 20 секунд: время, текущий урок и смена дня
-    setInterval(renderAll, 20000);
+    setInterval(renderLessons, 20000);
   </script>
 </body>
 
