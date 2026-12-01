@@ -98,6 +98,106 @@
 
     .counter b { color: var(--text); font-weight: 600; }
 
+    /* ---------- вкладки ---------- */
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 4px;
+      margin-bottom: 14px;
+      flex-shrink: 0;
+    }
+
+    .tab {
+      flex: 1;
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 6px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .tab.active {
+      background: #191922;
+      color: var(--text);
+    }
+
+    .tab .cnt {
+      display: inline-block;
+      min-width: 17px;
+      margin-left: 5px;
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      vertical-align: 1px;
+    }
+
+    .tab .cnt:empty { display: none; }
+
+    .view {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .view[hidden] { display: none; }
+
+    /* ---------- домашнее задание ---------- */
+
+    .hw-list {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      padding-right: 2px;
+    }
+
+    .hw-item {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 10px 14px;
+    }
+
+    .hw-subj {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .hw-text {
+      font-size: 15px;
+      line-height: 1.35;
+      color: var(--text);
+    }
+
+    .hw-item.empty .hw-text {
+      color: var(--muted);
+      font-style: italic;
+      font-weight: 400;
+    }
+
     /* ---------- список ---------- */
 
     .list {
@@ -230,9 +330,22 @@
       </div>
     </div>
 
-    <div class="counter" id="counter"></div>
-    <div class="list" id="list"></div>
-    <div class="foot" id="foot"></div>
+    <div class="tabs" id="tabs">
+      <button class="tab active" data-view="lessons">Уроки</button>
+      <button class="tab" data-view="hw">Дз<span class="cnt" id="hwCount"></span></button>
+    </div>
+
+    <div class="view" id="viewLessons">
+      <div class="counter" id="counter"></div>
+      <div class="list" id="list"></div>
+      <div class="foot" id="foot"></div>
+    </div>
+
+    <div class="view" id="viewHw" hidden>
+      <div class="counter" id="hwCounter"></div>
+      <div class="hw-list" id="hwList"></div>
+      <div class="foot" id="hwFoot"></div>
+    </div>
   </div>
 
   <script src="schedule.js"></script>
@@ -276,6 +389,73 @@
       } catch (e) { /* обычный браузер */ }
     })();
 
+    // ---------- домашнее задание ----------
+
+    var HW = null;              // { updated, days: [ {date, weekday, lessons:[{n,subject,hw}]} ] }
+    var VIEW = "lessons";
+
+    function esc(s) {
+      return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function isoDate(d) {
+      return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+    }
+
+    function hwDayFor(dateStr) {
+      if (!HW || !HW.days) return null;
+      for (var i = 0; i < HW.days.length; i++) {
+        if (HW.days[i].date === dateStr) return HW.days[i];
+      }
+      return null;
+    }
+
+    function renderHW() {
+      var box = document.getElementById("hwList");
+      var counter = document.getElementById("hwCounter");
+      var foot = document.getElementById("hwFoot");
+      var badge = document.getElementById("hwCount");
+
+      var now = new Date();
+      var day = hwDayFor(isoDate(now));
+
+      if (!day || !day.lessons || !day.lessons.length) {
+        badge.textContent = "";
+        counter.textContent = "";
+        foot.innerHTML = "";
+        box.innerHTML = '<div class="empty-day"><span class="big">📭</span>' +
+          (HW ? "На сегодня дз нет" : "Нет данных о дз") + "<br>" +
+          '<span style="font-size:13px">' +
+          (HW ? "Хорошего вечера" : "Нужен свежий файл дневника") + "</span></div>";
+        return;
+      }
+
+      var tasks = 0;
+      for (var i = 0; i < day.lessons.length; i++) {
+        if (day.lessons[i].hw) tasks++;
+      }
+      badge.textContent = tasks ? tasks : "";
+
+      counter.innerHTML = "Задано: <b>" + tasks + "</b> из <b>" + day.lessons.length + "</b>";
+
+      var html = "";
+      for (var j = 0; j < day.lessons.length; j++) {
+        var l = day.lessons[j];
+        var has = !!l.hw;
+        html += '<div class="hw-item' + (has ? "" : " empty") + '">' +
+          '<div class="hw-subj">' + esc(l.subject) + "</div>" +
+          '<div class="hw-text">' + (has ? esc(l.hw) : "нет задания") + "</div>" +
+          "</div>";
+      }
+      box.innerHTML = html;
+
+      foot.innerHTML = HW.updated
+        ? "Данные дневника на " + HW.updated.slice(8, 10) + "." + HW.updated.slice(5, 7) +
+          " · " + HW.updated.slice(11, 16)
+        : "";
+    }
+
     // ---------- отрисовка ----------
 
     function renderClock() {
@@ -302,7 +482,7 @@
       return 1;
     }
 
-    function render() {
+    function renderLessons() {
       renderClock();
 
       var box = document.getElementById("list");
@@ -387,9 +567,42 @@
       }
     }
 
-    render();
+    // ---------- вкладки ----------
+
+    (function () {
+      var tabs = document.getElementById("tabs");
+      var vLessons = document.getElementById("viewLessons");
+      var vHw = document.getElementById("viewHw");
+
+      Array.prototype.forEach.call(tabs.querySelectorAll(".tab"), function (b) {
+        b.addEventListener("click", function () {
+          VIEW = b.getAttribute("data-view");
+          Array.prototype.forEach.call(tabs.querySelectorAll(".tab"), function (x) {
+            x.classList.toggle("active", x === b);
+          });
+          vLessons.hidden = VIEW !== "lessons";
+          vHw.hidden = VIEW !== "hw";
+        });
+      });
+    })();
+
+    // ---------- загрузка дз ----------
+
+    fetch("homework.json", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { HW = j; renderHW(); })
+      .catch(function () { HW = null; renderHW(); });
+
+    // ---------- старт ----------
+
+    function renderAll() {
+      renderLessons();
+      renderHW();
+    }
+
+    renderAll();
     // обновляем каждые 20 секунд: время, текущий урок и смена дня
-    setInterval(render, 20000);
+    setInterval(renderAll, 20000);
   </script>
 </body>
 
