@@ -1,0 +1,79 @@
+name: Diary homework
+
+# Обновляет homework.json из электронного дневника.
+# Кука лежит в Settings -> Secrets and variables -> Actions -> SCHOOLS_COOKIE
+# (значение вида: sessionid=xxxxxxxx)
+
+on:
+  schedule:
+    - cron: "5 5 * * *"    # 08:05 по Минску
+    - cron: "0 13 * * *"   # 16:00 по Минску
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Computed week start (UTC+3)
+        id: week
+        shell: pwsh
+        run: |
+          $now = [DateTime]::UtcNow.AddHours(3)
+          $offset = if ([int]$now.DayOfWeek -eq 0) { 6 } else { [int]$now.DayOfWeek - 1 }
+          $monday = $now.Date.AddDays(-$offset)
+          "date=$($monday.ToString('yyyy-MM-dd'))" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "week starts $monday"
+
+      - name: Fetch quarter id
+        id: fetch-quarter
+        shell: pwsh
+        env:
+          COOKIE: ${{ secrets.SCHOOLS_COOKIE }}
+        run: |
+          $ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 YaBrowser/26.11.0.0 Safari/537.36"
+          curl.exe -sS --fail -o quarters.html `
+            -H "Cookie: $env:COOKIE" `
+            -H "User-Agent: $ua" `
+            -H "Accept-Language: ru,en;q=0.9" `
+            "https://sch2minsk.schools.by/pupil/2634379/dnevnik"
+          $html = [IO.File]::ReadAllText("quarters.html", [Text.Encoding]::UTF8)
+          $m = [regex]::Match($html, 'class="current"[^>]*src="[^"]*/quarter/(\d+)"')
+          if (-not $m.Success) { throw "Current quarter not found - cookie may be expired" }
+          "quarter=$($m.Groups[1].Value)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "quarter $($m.Groups[1].Value)"
+
+      - name: Fetch week
+        shell: pwsh
+        env:
+          COOKIE: ${{ secrets.SCHOOLS_COOKIE }}
+        run: |
+          $ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 YaBrowser/26.11.0.0 Safari/537.36"
+          $url = "https://sch2minsk.schools.by/pupil/2634379/dnevnik/quarter/${{ steps.fetch-quarter.outputs.quarter }}/week/${{ steps.week.outputs.date }}"
+          Write-Host $url
+          curl.exe -sS --fail -o week.html `
+            -H "Cookie: $env:COOKIE" `
+            -H "User-Agent: $ua" `
+            -H "Accept-Language: ru,en;q=0.9" `
+            $url
+          $html = [IO.File]::ReadAllText("week.html", [Text.Encoding]::UTF8)
+          if ($html -notmatch "db_table") { throw "Diary page not returned - login page instead" }
+
+      - name: Parse to homework.json
+        shell: pwsh
+        run: ./bot/parse-diary.ps1 -Path ./week.html -Out ./homework.json
+
+      - name: Commit changes
+        shell: pwsh
+        run: |
+          git config user.name "uroki-bot"
+          git config user.email "uroki-bot@users.noreply.github.com"
+          git add homework.json
+          if (git diff --cached --quiet) { Write-Host "no changes"; exit 0 }
+          git commit -m "Update homework"
+          git push
