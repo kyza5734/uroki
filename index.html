@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0B0B10">
+  <title>Уроки</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0B0B10;
+      --card: #14141C;
+      --line: #23232E;
+      --text: #ECECF2;
+      --muted: #848492;
+      --accent: #4C7BE8;
+      --gold: #E8B84B;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .wrap {
+      max-width: 560px;
+      margin: 0 auto;
+      padding: calc(20px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));
+    }
+
+    /* ---------- шапка ---------- */
+
+    .top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .title {
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 0;
+      line-height: 1.1;
+    }
+
+    .date {
+      font-size: 14px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .clock {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      padding-top: 4px;
+    }
+
+    .clock .now {
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .clock .lbl {
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-top: 2px;
+    }
+
+    /* ---------- счётчик ---------- */
+
+    .counter {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    .counter b { color: var(--text); font-weight: 600; }
+
+    /* ---------- список ---------- */
+
+    .list { display: flex; flex-direction: column; gap: 8px; }
+
+    .lesson {
+      display: grid;
+      grid-template-columns: 62px 1fr auto;
+      align-items: center;
+      gap: 12px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 13px 15px;
+      transition: border-color 0.2s, background 0.2s, opacity 0.2s;
+    }
+
+    .lesson .time {
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.35;
+    }
+
+    .lesson .time b {
+      display: block;
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .lesson .name {
+      font-size: 16px;
+      font-weight: 500;
+      line-height: 1.3;
+    }
+
+    .lesson .room {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .lesson.empty { opacity: 0.4; }
+
+    .lesson.empty .name {
+      font-weight: 400;
+      font-style: italic;
+    }
+
+    .lesson.now {
+      background: linear-gradient(180deg, rgba(76, 123, 232, 0.22), rgba(76, 123, 232, 0.06));
+      border-color: var(--accent);
+    }
+
+    .lesson.now .name { font-weight: 700; }
+
+    .lesson .badge {
+      display: none;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: #fff;
+      background: var(--accent);
+      border-radius: 999px;
+      padding: 2px 7px;
+      margin-left: 6px;
+      vertical-align: 2px;
+    }
+
+    .lesson.now .badge { display: inline-block; }
+
+    .lesson.done { opacity: 0.45; }
+
+    /* ---------- подвал ---------- */
+
+    .foot {
+      margin-top: 18px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .foot b { color: var(--text); font-weight: 600; }
+
+    .empty-day {
+      background: var(--card);
+      border: 1px dashed var(--line);
+      border-radius: 14px;
+      padding: 34px 18px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    .empty-day .big { font-size: 40px; display: block; margin-bottom: 10px; }
+
+    .empty-day b { color: var(--text); }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1 class="title">Уроки</h1>
+        <div class="date" id="dateLine">—</div>
+      </div>
+      <div class="clock">
+        <div class="now" id="clock">--:--</div>
+        <div class="lbl">сейчас</div>
+      </div>
+    </div>
+
+    <div class="counter" id="counter"></div>
+    <div class="list" id="list"></div>
+    <div class="foot" id="foot"></div>
+  </div>
+
+  <script src="schedule.js"></script>
+  <script>
+    // Данные (BELLS, SCHEDULE, DAY_NAMES, MONTHS) лежат в schedule.js
+
+    // ---------- утилиты ----------
+
+    function MIN(hhmm) {
+      var p = hhmm.split(":");
+      return parseInt(p[0], 10) * 60 + parseInt(p[1], 10);
+    }
+
+    function pad(n) { return n < 10 ? "0" + n : "" + n; }
+
+    function nowMin() {
+      var d = new Date();
+      return d.getHours() * 60 + d.getMinutes();
+    }
+
+    // ---------- тема Telegram ----------
+
+    (function () {
+      try {
+        var tg = window.Telegram && window.Telegram.WebApp;
+        if (!tg) return;
+        tg.ready();
+        tg.expand();
+        var p = tg.themeParams || {};
+        var root = document.documentElement.style;
+        if (p.bg_color) root.setProperty("--bg", p.bg_color);
+        if (p.secondary_bg_color) root.setProperty("--card", p.secondary_bg_color);
+        if (p.text_color) root.setProperty("--text", p.text_color);
+        if (p.hint_color) root.setProperty("--muted", p.hint_color);
+        if (p.button_color) root.setProperty("--accent", p.button_color);
+      } catch (e) { /* обычный браузер */ }
+    })();
+
+    // ---------- отрисовка ----------
+
+    function renderClock() {
+      var d = new Date();
+      document.getElementById("clock").textContent = pad(d.getHours()) + ":" + pad(d.getMinutes());
+      document.getElementById("dateLine").textContent =
+        DAY_NAMES[d.getDay()].toLowerCase() + ", " + d.getDate() + " " + MONTHS[d.getMonth()];
+    }
+
+    // сколько уроков в дне (без окон)
+    function countLessons(day) {
+      var arr = SCHEDULE[day] || [];
+      var n = 0;
+      for (var i = 0; i < arr.length; i++) if (arr[i] && arr[i][0]) n++;
+      return n;
+    }
+
+    // следующий учебный день после указанного
+    function nextSchoolDay(from) {
+      for (var k = 1; k <= 7; k++) {
+        var d = (from + k) % 7;
+        if (countLessons(d) > 0) return d;
+      }
+      return 1;
+    }
+
+    function render() {
+      renderClock();
+
+      var box = document.getElementById("list");
+      var counter = document.getElementById("counter");
+      var foot = document.getElementById("foot");
+
+      var now = new Date();
+      var dow = now.getDay();          // 0 = воскресенье
+      var cur = nowMin();
+      var lessons = SCHEDULE[dow] || [];
+
+      // выходной
+      if (!lessons.length) {
+        var nd = nextSchoolDay(dow);
+        box.innerHTML = '<div class="empty-day"><span class="big">🎉</span>' +
+          "Сегодня уроков нет — выходной<br>" +
+          "В " + DAY_NAMES[nd].toLowerCase() + " <b>" + countLessons(nd) +
+          " уроков</b>, начало в " + BELLS[0][0] + "</div>";
+        counter.textContent = "";
+        foot.innerHTML = "";
+        return;
+      }
+
+      // сколько уже прошло
+      var passed = 0;
+      for (var j = 0; j < lessons.length; j++) {
+        if (lessons[j] && lessons[j][0] && cur >= MIN(BELLS[j][1])) passed++;
+      }
+
+      var total = countLessons(dow);
+      counter.innerHTML = "Уроков: <b>" + total + "</b>" +
+        (passed > 0 && passed < total ? " · прошло <b>" + passed + "</b>" : "") +
+        " · начало в <b>" + BELLS[0][0] + "</b>";
+
+      var html = "";
+      var next = null;
+      var remaining = 0;
+
+      for (var i = 0; i < BELLS.length; i++) {
+        var lesson = lessons[i];
+        var name = lesson ? lesson[0] : null;
+        var room = lesson ? lesson[1] : "";
+
+        if (!name) {
+          html += '<div class="lesson empty">' +
+            '<div class="time"><b>' + BELLS[i][0] + "</b>" + BELLS[i][1] + "</div>" +
+            '<div class="name">окно / нет урока</div>' +
+            '<div class="room">—</div></div>';
+          continue;
+        }
+
+        var start = MIN(BELLS[i][0]);
+        var end = MIN(BELLS[i][1]);
+        var cls = "lesson";
+
+        if (cur >= start && cur < end) {
+          cls += " now";
+          remaining = end - cur;
+        } else if (cur >= end) {
+          cls += " done";
+        } else if (!next) {
+          next = { i: i, name: name, start: start };
+        }
+
+        html += '<div class="' + cls + '">' +
+          '<div class="time"><b>' + BELLS[i][0] + "</b>" + BELLS[i][1] + "</div>" +
+          '<div class="name">' + name +
+          (cls.indexOf("now") > -1 ? '<span class="badge">сейчас</span>' : "") + "</div>" +
+          '<div class="room">' + (room ? room : "—") + "</div>" +
+          "</div>";
+      }
+
+      box.innerHTML = html;
+
+      if (remaining > 0) {
+        foot.innerHTML = "До конца урока: <b>" + remaining + " мин</b>";
+      } else if (next) {
+        foot.innerHTML = "Следующий урок: <b>" + next.name + "</b> в " + BELLS[next.i][0] +
+          " — через <b>" + (next.start - cur) + " мин</b>";
+      } else {
+        foot.innerHTML = "Уроки закончились. Отдыхай 😎";
+      }
+    }
+
+    render();
+    // обновляем каждые 20 секунд: время, текущий урок и смена дня
+    setInterval(render, 20000);
+  </script>
+</body>
+
+</html>
