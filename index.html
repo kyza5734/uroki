@@ -9,11 +9,11 @@
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
-      --bg: #0B0B10;
-      --card: #14141C;
-      --line: #23232E;
-      --text: #ECECF2;
-      --muted: #848492;
+      --bg: #050507;
+      --card: #0C0C11;
+      --line: #1A1A23;
+      --text: #E9E9F1;
+      --muted: #6E6E7C;
       --accent: #4C7BE8;
       --gold: #E8B84B;
     }
@@ -23,6 +23,9 @@
     html, body {
       margin: 0;
       padding: 0;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
       background: var(--bg);
       color: var(--text);
       font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
@@ -31,8 +34,12 @@
 
     .wrap {
       max-width: 560px;
+      height: 100%;
       margin: 0 auto;
-      padding: calc(20px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));
+      padding: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
     }
 
     /* ---------- шапка ---------- */
@@ -42,7 +49,8 @@
       align-items: flex-start;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 20px;
+      margin-bottom: 16px;
+      flex-shrink: 0;
     }
 
     .title {
@@ -84,24 +92,35 @@
     .counter {
       font-size: 13px;
       color: var(--muted);
-      margin-bottom: 14px;
+      margin-bottom: 12px;
+      flex-shrink: 0;
     }
 
     .counter b { color: var(--text); font-weight: 600; }
 
     /* ---------- список ---------- */
 
-    .list { display: flex; flex-direction: column; gap: 8px; }
+    .list {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow: hidden;
+    }
 
     .lesson {
+      flex: 1;
+      min-height: 0;
       display: grid;
-      grid-template-columns: 62px 1fr auto;
+      grid-template-columns: 58px 1fr auto;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       background: var(--card);
       border: 1px solid var(--line);
       border-radius: 14px;
-      padding: 13px 15px;
+      padding: 8px 14px;
+      overflow: hidden;
       transition: border-color 0.2s, background 0.2s, opacity 0.2s;
     }
 
@@ -167,19 +186,25 @@
     /* ---------- подвал ---------- */
 
     .foot {
-      margin-top: 18px;
+      margin-top: 12px;
       font-size: 13px;
       color: var(--muted);
-      line-height: 1.55;
+      line-height: 1.45;
+      flex-shrink: 0;
     }
 
     .foot b { color: var(--text); font-weight: 600; }
 
     .empty-day {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
       background: var(--card);
       border: 1px dashed var(--line);
       border-radius: 14px;
-      padding: 34px 18px;
+      padding: 24px 18px;
       text-align: center;
       color: var(--muted);
       font-size: 15px;
@@ -236,13 +261,18 @@
         if (!tg) return;
         tg.ready();
         tg.expand();
-        var p = tg.themeParams || {};
-        var root = document.documentElement.style;
-        if (p.bg_color) root.setProperty("--bg", p.bg_color);
-        if (p.secondary_bg_color) root.setProperty("--card", p.secondary_bg_color);
-        if (p.text_color) root.setProperty("--text", p.text_color);
-        if (p.hint_color) root.setProperty("--muted", p.hint_color);
-        if (p.button_color) root.setProperty("--accent", p.button_color);
+
+        // приложение всегда тёмное — светлую тему Telegram не берём
+        try { tg.setHeaderColor("#050507"); } catch (e) {}
+        try { tg.setBackgroundColor("#050507"); } catch (e) {}
+        try { tg.disableVerticalSwipes(); } catch (e) {}
+
+        // из темы берём только акцент (цвет кнопок), и то лишь в тёмной теме
+        if (tg.colorScheme === "dark") {
+          var p = tg.themeParams || {};
+          var root = document.documentElement.style;
+          if (p.button_color) root.setProperty("--accent", p.button_color);
+        }
       } catch (e) { /* обычный браузер */ }
     })();
 
