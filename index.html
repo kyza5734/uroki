@@ -53,18 +53,9 @@
       flex-shrink: 0;
     }
 
-    .title {
-      font-size: 30px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      margin: 0;
-      line-height: 1.1;
-    }
-
     .date {
       font-size: 14px;
       color: var(--muted);
-      margin-top: 6px;
     }
 
     .clock {
@@ -86,17 +77,6 @@
       letter-spacing: 0.08em;
       margin-top: 2px;
     }
-
-    /* ---------- счётчик ---------- */
-
-    .counter {
-      font-size: 13px;
-      color: var(--muted);
-      margin-bottom: 12px;
-      flex-shrink: 0;
-    }
-
-    .counter b { color: var(--text); font-weight: 600; }
 
     /* ---------- домашнее задание ---------- */
 
@@ -242,7 +222,6 @@
   <div class="wrap">
     <div class="top">
       <div>
-        <h1 class="title">Уроки</h1>
         <div class="date" id="dateLine">—</div>
       </div>
       <div class="clock">
@@ -251,7 +230,6 @@
       </div>
     </div>
 
-    <div class="counter" id="counter"></div>
     <div class="list" id="list"></div>
     <div class="foot" id="foot"></div>
   </div>
@@ -360,7 +338,6 @@
       renderClock();
 
       var box = document.getElementById("list");
-      var counter = document.getElementById("counter");
       var foot = document.getElementById("foot");
 
       var now = new Date();
@@ -376,24 +353,11 @@
           "Сегодня уроков нет — выходной<br>" +
           "В " + DAY_NAMES[nd].toLowerCase() + " <b>" + countLessons(nd) +
           " уроков</b>, начало в " + BELLS[0][0] + "</div>";
-        counter.textContent = "";
         foot.innerHTML = "";
         return;
       }
 
-      // сколько уже прошло
-      var passed = 0;
-      for (var j = 0; j < lessons.length; j++) {
-        if (lessons[j] && lessons[j][0] && cur >= MIN(BELLS[j][1])) passed++;
-      }
-
-      var total = countLessons(dow);
-      counter.innerHTML = "Уроков: <b>" + total + "</b>" +
-        (passed > 0 && passed < total ? " · прошло <b>" + passed + "</b>" : "") +
-        " · начало в <b>" + BELLS[0][0] + "</b>";
-
       var html = "";
-      var next = null;
       var remaining = 0;
 
       for (var i = 0; i < BELLS.length; i++) {
@@ -418,8 +382,6 @@
           remaining = end - cur;
         } else if (cur >= end) {
           cls += " done";
-        } else if (!next) {
-          next = { i: i, name: name, start: start };
         }
 
         var hwText = hw[String(i + 1)] || "";
@@ -437,11 +399,8 @@
 
       if (remaining > 0) {
         foot.innerHTML = "До конца урока: <b>" + remaining + " мин</b>";
-      } else if (next) {
-        foot.innerHTML = "Следующий урок: <b>" + next.name + "</b> в " + BELLS[next.i][0] +
-          " — через <b>" + (next.start - cur) + " мин</b>";
       } else {
-        foot.innerHTML = "Уроки закончились. Отдыхай 😎";
+        foot.innerHTML = "";
       }
     }
 
