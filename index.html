@@ -30,6 +30,8 @@
       color: var(--text);
       font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
       -webkit-font-smoothing: antialiased;
+      -webkit-user-select: none;
+      user-select: none;
     }
 
     .wrap {
@@ -486,6 +488,10 @@
     (function () {
       var startX = 0, startY = 0, tracking = false;
 
+      function stopTracking() {
+        tracking = false;
+      }
+
       document.addEventListener("pointerdown", function (e) {
         startX = e.clientX;
         startY = e.clientY;
@@ -494,10 +500,11 @@
 
       document.addEventListener("pointerup", function (e) {
         if (!tracking) return;
-        tracking = false;
 
         var dx = e.clientX - startX;
         var dy = e.clientY - startY;
+
+        stopTracking();
 
         if (Math.abs(dx) < 50) return;            // слишком короткий жест
         if (Math.abs(dy) > Math.abs(dx)) return;  // это вертикальный жест
@@ -505,6 +512,8 @@
         if (dx < 0 && viewOffset === 0) setView(1);
         if (dx > 0 && viewOffset === 1) setView(0);
       }, { passive: true });
+
+      document.addEventListener("pointercancel", stopTracking, { passive: true });
     })();
 
     // ---------- старт ----------
