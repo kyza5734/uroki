@@ -45,37 +45,78 @@
     /* ---------- шапка ---------- */
 
     .top {
+      position: relative;
       display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 16px;
+      align-items: center;
+      justify-content: flex-start;
+      margin-bottom: 8px;
       flex-shrink: 0;
     }
 
     .date {
-      font-size: 14px;
-      color: var(--muted);
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text);
+      text-align: center;
     }
 
     .clock {
+      position: absolute;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
       text-align: right;
       font-variant-numeric: tabular-nums;
-      padding-top: 4px;
+      line-height: 1.15;
     }
 
     .clock .now {
-      font-size: 22px;
+      font-size: 20px;
       font-weight: 600;
       letter-spacing: -0.01em;
     }
 
     .clock .lbl {
-      font-size: 10px;
+      font-size: 9px;
       color: var(--muted);
       text-transform: uppercase;
       letter-spacing: 0.08em;
-      margin-top: 2px;
+      margin-top: 1px;
+    }
+
+    /* ---------- переключатель дня ---------- */
+
+    .tabs {
+      display: flex;
+      gap: 2px;
+      width: fit-content;
+      margin: 0 0 10px;
+      padding: 0;
+      background: transparent;
+      border: 0;
+      flex-shrink: 0;
+    }
+
+    .tab {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .tab:hover { color: var(--text); }
+
+    .tab.is-active {
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text);
     }
 
     /* ---------- домашнее задание ---------- */
@@ -221,13 +262,16 @@
 <body>
   <div class="wrap">
     <div class="top">
-      <div>
-        <div class="date" id="dateLine">—</div>
-      </div>
+      <div class="date" id="dateLine">—</div>
       <div class="clock">
         <div class="now" id="clock">--:--</div>
         <div class="lbl">сейчас</div>
       </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab is-active" id="tabToday" type="button">сегодня</button>
+      <button class="tab" id="tabTomorrow" type="button">завтра</button>
     </div>
 
     <div class="list" id="list"></div>
@@ -296,9 +340,9 @@
       return null;
     }
 
-    // "номер урока -> текст дз" на сегодня
-    function hwToday() {
-      var day = hwDayFor(isoDate(new Date()));
+    // "номер урока -> текст дз" на выбранный день
+    function hwFor(dateStr) {
+      var day = hwDayFor(dateStr);
       var map = {};
       if (!day || !day.lessons) return map;
       for (var i = 0; i < day.lessons.length; i++) {
@@ -308,13 +352,25 @@
       return map;
     }
 
+    // ---------- выбранный день ----------
+
+    var viewOffset = 0;   // 0 = сегодня, 1 = завтра
+
+    function viewDate() {
+      var d = new Date();
+      d.setDate(d.getDate() + viewOffset);
+      return d;
+    }
+
     // ---------- отрисовка ----------
 
     function renderClock() {
       var d = new Date();
       document.getElementById("clock").textContent = pad(d.getHours()) + ":" + pad(d.getMinutes());
+
+      var v = viewDate();
       document.getElementById("dateLine").textContent =
-        DAY_NAMES[d.getDay()].toLowerCase() + ", " + d.getDate() + " " + MONTHS[d.getMonth()];
+        DAY_NAMES[v.getDay()].toLowerCase() + ", " + v.getDate() + " " + MONTHS[v.getMonth()];
     }
 
     // сколько уроков в дне (без окон)
@@ -341,16 +397,18 @@
       var foot = document.getElementById("foot");
 
       var now = new Date();
-      var dow = now.getDay();          // 0 = воскресенье
+      var target = viewDate();
+      var dow = target.getDay();          // 0 = воскресенье
       var cur = nowMin();
+      var isToday = viewOffset === 0;
       var lessons = SCHEDULE[dow] || [];
-      var hw = hwToday();
+      var hw = hwFor(isoDate(target));
 
       // выходной
       if (!lessons.length) {
         var nd = nextSchoolDay(dow);
         box.innerHTML = '<div class="empty-day"><span class="big">🎉</span>' +
-          "Сегодня уроков нет — выходной<br>" +
+          (isToday ? "Сегодня уроков нет — выходной<br>" : "В этот день уроков нет<br>") +
           "В " + DAY_NAMES[nd].toLowerCase() + " <b>" + countLessons(nd) +
           " уроков</b>, начало в " + BELLS[0][0] + "</div>";
         foot.innerHTML = "";
@@ -377,10 +435,10 @@
         var end = MIN(BELLS[i][1]);
         var cls = "lesson";
 
-        if (cur >= start && cur < end) {
+        if (isToday && cur >= start && cur < end) {
           cls += " now";
           remaining = end - cur;
-        } else if (cur >= end) {
+        } else if (isToday && cur >= end) {
           cls += " done";
         }
 
@@ -410,6 +468,44 @@
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) { HW = j; renderLessons(); })
       .catch(function () { HW = null; renderLessons(); });
+
+    // ---------- переключатель дня ----------
+
+    function setView(offset) {
+      viewOffset = offset;
+      document.getElementById("tabToday").classList.toggle("is-active", offset === 0);
+      document.getElementById("tabTomorrow").classList.toggle("is-active", offset === 1);
+      renderLessons();
+    }
+
+    document.getElementById("tabToday").addEventListener("click", function () { setView(0); });
+    document.getElementById("tabTomorrow").addEventListener("click", function () { setView(1); });
+
+    // ---------- свайп: влево — завтра, вправо — сегодня ----------
+
+    (function () {
+      var startX = 0, startY = 0, tracking = false;
+
+      document.addEventListener("pointerdown", function (e) {
+        startX = e.clientX;
+        startY = e.clientY;
+        tracking = true;
+      }, { passive: true });
+
+      document.addEventListener("pointerup", function (e) {
+        if (!tracking) return;
+        tracking = false;
+
+        var dx = e.clientX - startX;
+        var dy = e.clientY - startY;
+
+        if (Math.abs(dx) < 50) return;            // слишком короткий жест
+        if (Math.abs(dy) > Math.abs(dx)) return;  // это вертикальный жест
+
+        if (dx < 0 && viewOffset === 0) setView(1);
+        if (dx > 0 && viewOffset === 1) setView(0);
+      }, { passive: true });
+    })();
 
     // ---------- старт ----------
 
