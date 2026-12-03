@@ -258,6 +258,28 @@
     .empty-day .big { font-size: 40px; display: block; margin-bottom: 10px; }
 
     .empty-day b { color: var(--text); }
+
+    /* ---------- нет доступа ---------- */
+
+    .denied {
+      margin: auto;
+      text-align: center;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.6;
+      padding: 24px;
+    }
+
+    .denied .big { font-size: 46px; display: block; margin-bottom: 12px; }
+
+    .denied b { color: var(--text); }
+
+    .denied .id {
+      display: block;
+      margin-top: 16px;
+      font-size: 13px;
+      color: var(--muted);
+    }
   </style>
 </head>
 
@@ -320,6 +342,34 @@
         }
       } catch (e) { /* обычный браузер */ }
     })();
+
+    // ---------- доступ ----------
+
+    // кому можно открывать приложение (Telegram ID)
+    var ALLOWED_IDS = [5225915547];
+
+    function currentUserId() {
+      try {
+        var tg = window.Telegram && window.Telegram.WebApp;
+        var u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+        return u && u.id ? Number(u.id) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function denyAccess(id) {
+      var wrap = document.querySelector(".wrap");
+      var html = '<div class="denied">' +
+        '<span class="big">🔒</span>' +
+        '<b>Доступ закрыт</b><br>' +
+        (id
+          ? "Тебя нет в списке. Если это ошибка — скинь свой ID владельцу."
+          : "Открой приложение через Telegram-бота.") +
+        (id ? '<span class="id">Твой ID: ' + id + "</span>" : "") +
+        "</div>";
+      wrap.innerHTML = html;
+    }
 
     // ---------- домашнее задание ----------
 
@@ -497,10 +547,12 @@
 
     // ---------- загрузка дз ----------
 
-    fetch("homework.json", { cache: "no-store" })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) { HW = j; renderLessons(); })
-      .catch(function () { HW = null; renderLessons(); });
+    function loadHomework() {
+      fetch("homework.json", { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) { HW = j; renderLessons(); })
+        .catch(function () { HW = null; renderLessons(); });
+    }
 
     // ---------- переключатель дня ----------
 
@@ -549,11 +601,20 @@
 
     // ---------- старт ----------
 
-    renderLessons();
-    // на выходных сразу показываем следующий учебный день
-    if (countLessons(new Date().getDay()) === 0) setView(1);
-    // обновляем каждые 20 секунд: время, текущий урок и смена дня
-    setInterval(renderLessons, 20000);
+    (function start() {
+      var id = currentUserId();
+      if (ALLOWED_IDS.indexOf(id) === -1) {
+        denyAccess(id);
+        return;
+      }
+
+      loadHomework();
+      renderLessons();
+      // на выходных сразу показываем следующий учебный день
+      if (countLessons(new Date().getDay()) === 0) setView(1);
+      // обновляем каждые 20 секунд: время, текущий урок и смена дня
+      setInterval(renderLessons, 20000);
+    })();
   </script>
 </body>
 
