@@ -359,9 +359,10 @@
     var viewOffset = 0;   // 0 = сегодня, 1 = завтра
 
     function viewDate() {
-      var d = new Date();
-      d.setDate(d.getDate() + viewOffset);
-      return d;
+      if (viewOffset === 0) return new Date();
+      // второе окно — не "завтра", а следующий учебный день
+      var nd = nextSchoolDate(new Date());
+      return nd || new Date();
     }
 
     // ---------- отрисовка ----------
@@ -392,11 +393,41 @@
       return 1;
     }
 
+    // дата следующего учебного дня (пропускает выходные)
+    function nextSchoolDate(from) {
+      for (var k = 1; k <= 7; k++) {
+        var d = new Date(from.getTime());
+        d.setDate(d.getDate() + k);
+        if (countLessons(d.getDay()) > 0) return d;
+      }
+      return null;
+    }
+
+    function isSameDay(a, b) {
+      return a.getFullYear() === b.getFullYear() &&
+        a.getMonth() === b.getMonth() &&
+        a.getDate() === b.getDate();
+    }
+
+    // подпись второй вкладки: "завтра", а на выходных — "пн" и т.п.
+    var SHORT_DAYS = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
+
+    function tomorrowLabel() {
+      var nd = nextSchoolDate(new Date());
+      if (!nd) return "завтра";
+      var tm = new Date();
+      tm.setDate(tm.getDate() + 1);
+      if (isSameDay(nd, tm)) return "завтра";
+      return SHORT_DAYS[nd.getDay()];
+    }
+
     function renderLessons() {
       renderClock();
 
       var box = document.getElementById("list");
       var foot = document.getElementById("foot");
+
+      document.getElementById("tabTomorrow").textContent = tomorrowLabel();
 
       var now = new Date();
       var target = viewDate();
@@ -519,6 +550,8 @@
     // ---------- старт ----------
 
     renderLessons();
+    // на выходных сразу показываем следующий учебный день
+    if (countLessons(new Date().getDay()) === 0) setView(1);
     // обновляем каждые 20 секунд: время, текущий урок и смена дня
     setInterval(renderLessons, 20000);
   </script>
