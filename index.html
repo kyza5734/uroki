@@ -270,8 +270,6 @@
       padding: 24px;
     }
 
-    .denied .big { font-size: 46px; display: block; margin-bottom: 12px; }
-
     .denied b { color: var(--text); }
 
     .denied .id {
@@ -361,11 +359,8 @@
     function denyAccess(id) {
       var wrap = document.querySelector(".wrap");
       var html = '<div class="denied">' +
-        '<span class="big">🔒</span>' +
-        '<b>Доступ закрыт</b><br>' +
-        (id
-          ? "Тебя нет в списке. Если это ошибка — скинь свой ID владельцу."
-          : "Открой приложение через Telegram-бота.") +
+        "<b>Доступ запрещён</b><br>" +
+        (id ? "Тебя нет в списке" : "") +
         (id ? '<span class="id">Твой ID: ' + id + "</span>" : "") +
         "</div>";
       wrap.innerHTML = html;
