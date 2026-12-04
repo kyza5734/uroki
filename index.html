@@ -345,6 +345,10 @@
 
     // ---------- доступ ----------
 
+    // true = пускаем только тех, кто в ALLOWED_IDS; false = пускаем всех
+    // (проверка временно выключена, чтобы включить обратно — поставь true)
+    var ACCESS_CHECK = false;
+
     // кому можно открывать приложение (Telegram ID)
     var ALLOWED_IDS = [5225915547, 5919503894];
 
@@ -601,7 +605,7 @@
 
     (function start() {
       var id = currentUserId();
-      if (ALLOWED_IDS.indexOf(id) === -1) {
+      if (ACCESS_CHECK && ALLOWED_IDS.indexOf(id) === -1) {
         denyAccess(id);
         return;
       }
