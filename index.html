@@ -121,6 +121,55 @@
       color: var(--text);
     }
 
+    /* ---------- дни недели (режим "неделя") ---------- */
+
+    .weekdays {
+      display: flex;
+      gap: 4px;
+      width: 100%;
+      margin: 0 0 10px;
+      flex-shrink: 0;
+    }
+
+    .weekdays[hidden] { display: none; }
+
+    .wd {
+      position: relative;
+      appearance: none;
+      flex: 1;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 0 9px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s, border-color 0.2s;
+    }
+
+    .wd:hover { color: var(--text); }
+
+    .wd.is-active {
+      background: rgba(76, 123, 232, 0.18);
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .wd.has-hw::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: 3px;
+      width: 3px;
+      height: 3px;
+      margin-left: -1.5px;
+      border-radius: 50%;
+      background: var(--accent);
+      opacity: 0.9;
+    }
+
     /* ---------- домашнее задание ---------- */
 
     .lesson .hw {
@@ -318,6 +367,15 @@
     <div class="tabs">
       <button class="tab is-active" id="tabToday" type="button">сегодня</button>
       <button class="tab" id="tabTomorrow" type="button">завтра</button>
+      <button class="tab" id="tabWeek" type="button">неделя</button>
+    </div>
+
+    <div class="weekdays" id="weekDays" hidden>
+      <button class="wd" type="button" data-dow="1">пн</button>
+      <button class="wd" type="button" data-dow="2">вт</button>
+      <button class="wd" type="button" data-dow="3">ср</button>
+      <button class="wd" type="button" data-dow="4">чт</button>
+      <button class="wd" type="button" data-dow="5">пт</button>
     </div>
 
     <div class="list" id="list"></div>
@@ -368,8 +426,8 @@
     // ---------- доступ ----------
 
     // true = пускаем только тех, кто в ALLOWED_IDS; false = пускаем всех
-    // (проверка временно выключена, чтобы включить обратно — поставь true)
-    var ACCESS_CHECK = false;
+    // (проверка включена; чтобы пускать всех — поставь false)
+    var ACCESS_CHECK = true;
 
     // кому можно открывать приложение (Telegram ID)
     var ALLOWED_IDS = [5225915547, 5919503894];
@@ -430,13 +488,33 @@
 
     // ---------- выбранный день ----------
 
-    var viewOffset = 0;   // 0 = сегодня, 1 = завтра
+    var viewMode = "today";   // today = сегодня, tomorrow = завтра, week = неделя
+    var weekDay = 1;          // 1..5 — выбранный день в режиме "неделя"
+
+    // понедельник учебной недели: на выходных показываем уже следующую
+    function mondayOfWeek() {
+      var d = new Date();
+      var dow = d.getDay();                       // 0 = воскресенье
+      var shift = dow === 0 ? 1 : (dow === 6 ? 2 : 1 - dow);
+      d.setDate(d.getDate() + shift);
+      d.setHours(0, 0, 0, 0);
+      return d;
+    }
+
+    function weekDate(dow) {
+      var d = mondayOfWeek();
+      d.setDate(d.getDate() + (dow - 1));
+      return d;
+    }
 
     function viewDate() {
-      if (viewOffset === 0) return new Date();
-      // второе окно — не "завтра", а следующий учебный день
-      var nd = nextSchoolDate(new Date());
-      return nd || new Date();
+      if (viewMode === "week") return weekDate(weekDay);
+      if (viewMode === "tomorrow") {
+        // второе окно — не "завтра", а следующий учебный день
+        var nd = nextSchoolDate(new Date());
+        return nd || new Date();
+      }
+      return new Date();
     }
 
     // ---------- отрисовка ----------
@@ -495,8 +573,29 @@
       return SHORT_DAYS[nd.getDay()];
     }
 
+    // полоса пн–пт в режиме "неделя": точка = на этот день есть дз
+    function renderWeekChips() {
+      var wrap = document.getElementById("weekDays");
+      if (!wrap) return;
+
+      wrap.hidden = viewMode !== "week";
+      if (wrap.hidden) return;
+
+      var btns = wrap.querySelectorAll(".wd");
+      for (var i = 0; i < btns.length; i++) {
+        var dw = Number(btns[i].getAttribute("data-dow"));
+        btns[i].classList.toggle("is-active", dw === weekDay);
+
+        var map = hwFor(isoDate(weekDate(dw)));
+        var any = false;
+        for (var k in map) { if (map[k]) { any = true; break; } }
+        btns[i].classList.toggle("has-hw", any);
+      }
+    }
+
     function renderLessons() {
       renderClock();
+      renderWeekChips();
 
       var box = document.getElementById("list");
       var foot = document.getElementById("foot");
@@ -507,7 +606,7 @@
       var target = viewDate();
       var dow = target.getDay();          // 0 = воскресенье
       var cur = nowMin();
-      var isToday = viewOffset === 0;
+      var isToday = isSameDay(target, now);
       var lessons = SCHEDULE[dow] || [];
       var hw = hwFor(isoDate(target));
 
@@ -601,17 +700,43 @@
 
     // ---------- переключатель дня ----------
 
-    function setView(offset) {
-      viewOffset = offset;
-      document.getElementById("tabToday").classList.toggle("is-active", offset === 0);
-      document.getElementById("tabTomorrow").classList.toggle("is-active", offset === 1);
+    function setMode(mode) {
+      viewMode = mode;
+      if (mode === "week" && (weekDay < 1 || weekDay > 5)) weekDay = 1;
+
+      document.getElementById("tabToday").classList.toggle("is-active", mode === "today");
+      document.getElementById("tabTomorrow").classList.toggle("is-active", mode === "tomorrow");
+      document.getElementById("tabWeek").classList.toggle("is-active", mode === "week");
+
       var list = document.getElementById("list");
       if (list) list.scrollTop = 0;
       renderLessons();
     }
 
-    document.getElementById("tabToday").addEventListener("click", function () { setView(0); });
-    document.getElementById("tabTomorrow").addEventListener("click", function () { setView(1); });
+    function setWeekDay(dow) {
+      weekDay = dow;
+      var list = document.getElementById("list");
+      if (list) list.scrollTop = 0;
+      renderLessons();
+    }
+
+    document.getElementById("tabToday").addEventListener("click", function () { setMode("today"); });
+    document.getElementById("tabTomorrow").addEventListener("click", function () { setMode("tomorrow"); });
+
+    document.getElementById("tabWeek").addEventListener("click", function () {
+      if (viewMode !== "week") {
+        // при входе сразу открываем сегодняшний день, а на выходных — понедельник
+        var dow = new Date().getDay();
+        weekDay = (dow >= 1 && dow <= 5) ? dow : 1;
+      }
+      setMode("week");
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll(".wd"), function (b) {
+      b.addEventListener("click", function () {
+        setWeekDay(Number(b.getAttribute("data-dow")));
+      });
+    });
 
     // ---------- свайп: влево — завтра, вправо — сегодня ----------
 
@@ -639,8 +764,15 @@
         if (Math.abs(dx) < 50) return;            // слишком короткий жест
         if (Math.abs(dy) > Math.abs(dx)) return;  // это вертикальный жест
 
-        if (dx < 0 && viewOffset === 0) setView(1);
-        if (dx > 0 && viewOffset === 1) setView(0);
+        // в режиме "неделя" свайп листает дни пн–пт
+        if (viewMode === "week") {
+          if (dx < 0 && weekDay < 5) setWeekDay(weekDay + 1);
+          if (dx > 0 && weekDay > 1) setWeekDay(weekDay - 1);
+          return;
+        }
+
+        if (dx < 0 && viewMode === "today") setMode("tomorrow");
+        if (dx > 0 && viewMode === "tomorrow") setMode("today");
       }, { passive: true });
 
       document.addEventListener("pointercancel", stopTracking, { passive: true });
@@ -658,7 +790,7 @@
       loadHomework();
       renderLessons();
       // на выходных сразу показываем следующий учебный день
-      if (countLessons(new Date().getDay()) === 0) setView(1);
+      if (countLessons(new Date().getDay()) === 0) setMode("tomorrow");
       // обновляем каждые 20 секунд: время, текущий урок и смена дня
       setInterval(renderLessons, 20000);
     })();
