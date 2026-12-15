@@ -521,14 +521,12 @@
     // короткие подписи дней
     var SHORT_DAYS = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
 
-    // полоса пн–пт: сегодня/завтра подписаны словами
+    // полоса пн–пт: у сегодняшнего дня мелкая подпись "сегодня"
     function renderWeekChips() {
       var wrap = document.getElementById("weekDays");
       if (!wrap) return;
 
       var now = new Date();
-      var tomorrow = new Date(now.getTime());
-      tomorrow.setDate(tomorrow.getDate() + 1);
 
       var btns = wrap.querySelectorAll(".wd");
       for (var i = 0; i < btns.length; i++) {
@@ -537,7 +535,7 @@
 
         btns[i].classList.toggle("is-active", dw === weekDay);
 
-        var sub = isSameDay(d, now) ? "сегодня" : (isSameDay(d, tomorrow) ? "завтра" : "");
+        var sub = isSameDay(d, now) ? "сегодня" : "";
         btns[i].innerHTML = '<span class="wd-day">' + SHORT_DAYS[dw] + "</span>" +
           (sub ? '<span class="wd-sub">' + sub + "</span>" : "");
       }
