@@ -140,18 +140,6 @@
       color: var(--text);
     }
 
-    .wd.has-hw::after {
-      content: "";
-      position: absolute;
-      top: 5px;
-      right: 7px;
-      width: 4px;
-      height: 4px;
-      border-radius: 50%;
-      background: var(--accent);
-      opacity: 0.9;
-    }
-
     /* ---------- домашнее задание ---------- */
 
     .lesson .hw {
@@ -533,7 +521,7 @@
     // короткие подписи дней
     var SHORT_DAYS = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
 
-    // полоса пн–пт: сегодня/завтра подписаны словами, точка = есть дз
+    // полоса пн–пт: сегодня/завтра подписаны словами
     function renderWeekChips() {
       var wrap = document.getElementById("weekDays");
       if (!wrap) return;
@@ -552,11 +540,6 @@
         var sub = isSameDay(d, now) ? "сегодня" : (isSameDay(d, tomorrow) ? "завтра" : "");
         btns[i].innerHTML = '<span class="wd-day">' + SHORT_DAYS[dw] + "</span>" +
           (sub ? '<span class="wd-sub">' + sub + "</span>" : "");
-
-        var map = hwFor(isoDate(d));
-        var any = false;
-        for (var k in map) { if (map[k]) { any = true; break; } }
-        btns[i].classList.toggle("has-hw", any);
       }
     }
 
