@@ -453,6 +453,7 @@
     // ---------- выбранный день ----------
 
     var weekDay = 1;          // 1..5 — выбранный день
+    var weekPicked = false;   // true, когда день выбран вручную
 
     // понедельник учебной недели: на выходных показываем уже следующую
     function mondayOfWeek() {
@@ -542,6 +543,12 @@
     }
 
     function renderLessons() {
+      // пока день не выбран вручную — открыт сегодняшний (на выходных — понедельник)
+      if (!weekPicked) {
+        var d0 = new Date().getDay();
+        weekDay = (d0 >= 1 && d0 <= 5) ? d0 : 1;
+      }
+
       renderClock();
       renderWeekChips();
 
@@ -647,6 +654,7 @@
     // ---------- выбор дня ----------
 
     function setWeekDay(dow) {
+      weekPicked = true;
       weekDay = dow;
       var list = document.getElementById("list");
       if (list) list.scrollTop = 0;
@@ -703,9 +711,6 @@
       }
 
       // по умолчанию открыт сегодняшний день, на выходных — понедельник
-      var dowNow = new Date().getDay();
-      weekDay = (dowNow >= 1 && dowNow <= 5) ? dowNow : 1;
-
       loadHomework();
       renderLessons();
       // обновляем каждые 20 секунд: время, текущий урок и смена дня
